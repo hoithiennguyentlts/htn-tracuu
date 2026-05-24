@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tra Cứu Thông Tin Hội Viên</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f4f7f6; margin: 0; padding: 20px; }
+        .container { max-width: 600px; margin: 0 auto; background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        h2 { text-align: center; color: #333; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; font-weight: bold; margin-bottom: 5px; }
+        input[type="text"], input[type="date"] { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        button { background-color: #28a745; color: white; padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; width: 100%; font-size: 16px; margin-top: 10px;}
+        button:hover { background-color: #218838; }
+        button.btn-warning { background-color: #ffc107; color: #333; }
+        button.btn-warning:hover { background-color: #e0a800; }
+        
+        /* Ẩn các phần chưa cần thiết ban đầu */
+        #result-section, #update-section { display: none; margin-top: 20px; padding-top: 20px; border-top: 2px dashed #ddd; }
+        
+        .info-row { display: flex; justify-content: space-between; margin-bottom: 8px; border-bottom: 1px solid #eee; padding-bottom: 5px;}
+        .info-label { font-weight: bold; color: #555; }
+        .info-value { color: #000; text-align: right;}
+        .loading { text-align: center; color: #007bff; display: none; font-style: italic; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Tra Cứu Hội Viên</h2>
+    
+    <!-- KHU VỰC TRA CỨU -->
+    <div class="form-group">
+        <label for="maHoiVienInput">Nhập Mã Hội Viên:</label>
+        <input type="text" id="maHoiVienInput" placeholder="Ví dụ: HV001">
+    </div>
+    <button onclick="traCuu()">🔍 Tra Cứu</button>
+    <div id="loadingSearch" class="loading">Đang tìm dữ liệu...</div>
+
+    <!-- KHU VỰC HIỂN THỊ KẾT QUẢ -->
+    <div id="result-section">
+        <h3 style="color: #007bff; text-align: center;">Thông Tin Của Bạn</h3>
+        <div class="info-row"><span class="info-label">Họ và tên:</span> <span class="info-value" id="resHoTen"></span></div>
+        <div class="info-row"><span class="info-label">Mã hội viên:</span> <span class="info-value" id="resMa"></span></div>
+        <div class="info-row"><span class="info-label">Ngày sinh:</span> <span class="info-value" id="resNgaySinh"></span></div>
+        <div class="info-row"><span class="info-label">Ngày tham gia:</span> <span class="info-value" id="resNgayThamGia"></span></div>
+        <div class="info-row"><span class="info-label">Email:</span> <span class="info-value" id="resEmail"></span></div>
+        <div class="info-row"><span class="info-label">Hoạt động kỳ 4:</span> <span class="info-value" id="resHD4"></span></div>
+        <div class="info-row"><span class="info-label">Đánh giá:</span> <span class="info-value" id="resDanhGia"></span></div>
+        <div class="info-row"><span class="info-label">Tổng HĐ kỳ 3 & 4:</span> <span class="info-value" id="resTongHD"></span></div>
+        <div class="info-row"><span class="info-label">Số chương trình:</span> <span class="info-value" id="resChuongTrinh"></span></div>
+        <div class="info-row"><span class="info-label">Danh hiệu được xét:</span> <span class="info-value" id="resDanhHieu"></span></div>
+        
+        <button class="btn-warning" onclick="moFormCapNhat()">✏️ Cập nhật thông tin</button>
+    </div>
+
+    <!-- KHU VỰC FORM YÊU CẦU CẬP NHẬT -->
+    <div id="update-section">
+        <h3 style="color: #dc3545; text-align: center;">Gửi Đề Nghị Thay Đổi</h3>
+        <p style="font-size: 13px; color: #666; text-align:center;">Chỉ thay đổi những ô bạn cho là chưa chính xác</p>
+        
+        <div class="form-group">
+            <label>Họ và tên mới:</label>
+            <input type="text" id="updHoTen">
+        </div>
+        <div class="form-group">
+            <label>Mã hội viên mới:</label>
+            <input type="text" id="updMa">
+        </div>
+        <div class="form-group">
+            <label>Ngày sinh mới (dd/mm/yyyy):</label>
+            <input type="text" id="updNgaySinh">
+        </div>
+        <div class="form-group">
+            <label>Ngày tham gia mới (dd/mm/yyyy):</label>
+            <input type="text" id="updNgayThamGia">
+        </div>
+        <div class="form-group">
+            <label>Email mới:</label>
+            <input type="text" id="updEmail">
+        </div>
+        <button onclick="guiYeuCau()">🚀 Gửi Đề Nghị</button>
+        <div id="loadingUpdate" class="loading">Đang gửi yêu cầu...</div>
+    </div>
+
+</div>
+
+<script>
+    // ==========================================
+    // BẠN HÃY DÁN ĐƯỜNG LINK WEB APP VÀO ĐÂY
+    // ==========================================
+    const API_URL = "https://script.google.com/macros/s/AKfycbwRjU3tb_Tqrhlxq9zUrfwmK3n7cgWYlxRoaue0MukGbA3lRGRFi0w78EunIs_uuQE_/exec";
+
+    // Biến toàn cục để lưu mã hội viên đang xem
+    let currentMaHoiVien = "";
+
+    async function traCuu() {
+        const maInput = document.getElementById("maHoiVienInput").value.trim();
+        if(!maInput) { alert("Vui lòng nhập mã hội viên!"); return; }
+
+        document.getElementById("loadingSearch").style.display = "block";
+        document.getElementById("result-section").style.display = "none";
+        document.getElementById("update-section").style.display = "none";
+
+        try {
+            // Gọi API bằng phương thức GET
+            const response = await fetch(`${API_URL}?ma=${maInput}`);
+            const data = await response.json();
+
+            if (data) {
+                // Điền dữ liệu vào giao diện
+                document.getElementById("resHoTen").innerText = data.hoTen || "";
+                document.getElementById("resMa").innerText = data.maHoiVien || "";
+                document.getElementById("resNgaySinh").innerText = data.ngaySinh || "";
+                document.getElementById("resNgayThamGia").innerText = data.ngayThamGia || "";
+                document.getElementById("resEmail").innerText = data.email || "";
+                document.getElementById("resHD4").innerText = data.hoatDongKy4 || "0";
+                document.getElementById("resDanhGia").innerText = data.danhGia || "Chưa có";
+                document.getElementById("resTongHD").innerText = data.tongHoatDong || "0";
+                document.getElementById("resChuongTrinh").innerText = data.soChuongTrinh || "0";
+                document.getElementById("resDanhHieu").innerText = data.danhHieu || "Chưa có";
+
+                currentMaHoiVien = data.maHoiVien; // Lưu lại để dùng cho Form Cập nhật
+                document.getElementById("result-section").style.display = "block";
+            } else {
+                alert("Không tìm thấy hội viên mang mã này. Vui lòng kiểm tra lại!");
+            }
+        } catch (error) {
+            alert("Lỗi kết nối máy chủ. Vui lòng thử lại sau!");
+        } finally {
+            document.getElementById("loadingSearch").style.display = "none";
+        }
+    }
+
+function moFormCapNhat() {
+       document.getElementById("updHoTen").value = document.getElementById("resHoTen").innerText;
+       document.getElementById("updMa").value = document.getElementById("resMa").innerText;
+       document.getElementById("updNgaySinh").value = document.getElementById("resNgaySinh").innerText;
+       document.getElementById("updNgayThamGia").value = document.getElementById("resNgayThamGia").innerText;
+       document.getElementById("updEmail").value = document.getElementById("resEmail").innerText; // THÊM DÒNG NÀY
+       
+       document.getElementById("update-section").style.display = "block";
+       document.getElementById("update-section").scrollIntoView({ behavior: 'smooth' });
+   }
+
+   async function guiYeuCau() {
+       const payload = {
+           action: "gui_yeu_cau",
+           maHoiVien: currentMaHoiVien,
+           hoTenMoi: document.getElementById("updHoTen").value.trim(),
+           maMoi: document.getElementById("updMa").value.trim(),
+           ngaySinhMoi: document.getElementById("updNgaySinh").value.trim(),
+           ngayThamGiaMoi: document.getElementById("updNgayThamGia").value.trim(),
+           emailMoi: document.getElementById("updEmail").value.trim() // THÊM DÒNG NÀY
+       };
+
+        if(!payload.hoTenMoi || !payload.maMoi) {
+            alert("Họ tên và Mã hội viên không được để trống!");
+            return;
+        }
+
+        document.getElementById("loadingUpdate").style.display = "block";
+
+        try {
+            // Gọi API bằng phương thức POST (Cần dùng text/plain để tránh lỗi CORS của Google)
+            const response = await fetch(API_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'text/plain;charset=utf-8',
+                },
+                body: JSON.stringify(payload)
+            });
+            
+            const result = await response.json();
+            
+            if (result.status === "success") {
+                alert("Đã gửi yêu cầu thành công! Ban Điều hành sẽ xem xét và phản hồi qua Email.");
+                document.getElementById("update-section").style.display = "none";
+            } else {
+                alert("Có lỗi xảy ra: " + result.msg);
+            }
+        } catch (error) {
+            alert("Lỗi kết nối khi gửi dữ liệu!");
+        } finally {
+            document.getElementById("loadingUpdate").style.display = "none";
+        }
+    }
+</script>
+</body>
+</html>

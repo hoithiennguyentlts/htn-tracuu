@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ban Điều Hành - Duyệt Yêu Cầu</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #e9ecef; margin: 0; padding: 20px; }
+        .container { max-width: 1000px; margin: 0 auto; background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        h2 { text-align: center; color: #343a40; border-bottom: 2px solid #dee2e6; padding-bottom: 10px;}
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 14px;}
+        th, td { padding: 12px; border: 1px solid #dee2e6; text-align: left; }
+        th { background-color: #343a40; color: white; }
+        tr:nth-child(even) { background-color: #f8f9fa; }
+        
+        .old-data { color: #6c757d; font-size: 12px; display: block; text-decoration: line-through;}
+        .new-data { color: #28a745; font-weight: bold; }
+        
+        .btn { padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer; color: white; font-weight: bold; margin-right: 5px; }
+        .btn-approve { background-color: #28a745; }
+        .btn-approve:hover { background-color: #218838; }
+        .btn-reject { background-color: #dc3545; }
+        .btn-reject:hover { background-color: #c82333; }
+        
+        #loadingMsg { text-align: center; color: #007bff; font-style: italic; margin-top: 20px;}
+        .empty-msg { text-align: center; padding: 20px; color: #6c757d; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Danh Sách Đề Nghị Cập Nhật Thông Tin</h2>
+    <div id="loadingMsg">Đang tải dữ liệu từ hệ thống...</div>
+    
+    <table id="requestsTable" style="display: none;">
+        <thead>
+            <tr>
+                <th>Mã Yêu Cầu</th>
+                <th>Mã Hội Viên</th>
+                <th>Thông tin thay đổi</th>
+                <th>Email liên hệ</th>
+                <th style="width: 180px;">Hành động</th>
+            </tr>
+        </thead>
+        <tbody id="tableBody">
+            <!-- Dữ liệu sẽ được chèn vào đây -->
+        </tbody>
+    </table>
+</div>
+
+<script>
+    // ==========================================
+    // BẠN HÃY DÁN ĐƯỜNG LINK WEB APP (MỚI) VÀO ĐÂY
+    // ==========================================
+    const API_URL = "https://script.google.com/macros/s/AKfycbwRjU3tb_Tqrhlxq9zUrfwmK3n7cgWYlxRoaue0MukGbA3lRGRFi0w78EunIs_uuQE_/exec";
+
+    // Chạy hàm này ngay khi mở trang
+    window.onload = function() {
+        taiDanhSachYeuCau();
+    };
+
+    async function taiDanhSachYeuCau() {
+        try {
+            // Thêm action=get_requests để phân biệt với hàm tra cứu
+            const response = await fetch(`${API_URL}?action=get_requests`);
+            const requests = await response.json();
+            
+            const tbody = document.getElementById("tableBody");
+            tbody.innerHTML = ""; // Xóa dữ liệu cũ
+            document.getElementById("loadingMsg").style.display = "none";
+            document.getElementById("requestsTable").style.display = "table";
+
+            if (requests.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="empty-msg">Hiện không có đề nghị cập nhật nào chờ xử lý.</td></tr>`;
+                return;
+            }
+
+            requests.forEach(req => {
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+    <td><small>${req.idYeuCau}</small></td>
+    <td><strong>${req.maHoiVien}</strong></td>
+    <td>
+        Tên: <span class="old-data">${req.hoTenCu || 'N/A'}</span> <span class="new-data">${req.hoTenMoi}</span><br>
+        Mã mới: <span class="new-data">${req.maMoi}</span><br>
+        Ngày sinh mới: <span class="new-data">${req.ngaySinhMoi}</span><br>
+        Ngày tham gia mới: <span class="new-data">${req.ngayThamGiaMoi}</span><br>
+        Email mới: <span class="new-data">${req.emailMoi || ''}</span>
+    </td>
+    <td>${req.email || '<span style="color:red">Không có Email</span>'}</td>
+    <td>
+        <button class="btn btn-approve" onclick="xuLyYeuCau('${req.idYeuCau}', '${req.maHoiVien}', '${req.hoTenMoi}', '${req.maMoi}', '${req.ngaySinhMoi}', '${req.ngayThamGiaMoi}', '${req.emailMoi}', '${req.email}', true)">Lưu</button>
+        <button class="btn btn-reject" onclick="xuLyYeuCau('${req.idYeuCau}', '${req.maHoiVien}', null, null, null, null, null, '${req.email}', false)">Xóa</button>
+    </td>
+`;
+                tbody.appendChild(tr);
+            });
+        } catch (error) {
+            document.getElementById("loadingMsg").innerText = "Lỗi tải dữ liệu. Vui lòng kiểm tra kết nối!";
+            document.getElementById("loadingMsg").style.color = "red";
+        }
+    }
+
+async function xuLyYeuCau(idYeuCau, maHoiVienGoc, hoTenMoi, maMoi, ngaySinhMoi, ngayThamGiaMoi, emailMoi, email, isApprove) {
+    const actionText = isApprove ? "LƯU (Chấp thuận)" : "XÓA (Từ chối)";
+    if (!confirm(`Bạn có chắc chắn muốn ${actionText} đề nghị này?`)) return;
+
+    let guiEmail = false;
+    // Kiểm tra xem có email cũ hoặc email mới không để hỏi gửi thông báo
+    if ((email && email !== "undefined") || (emailMoi && emailMoi !== "undefined")) {
+        guiEmail = confirm("Bạn có muốn hệ thống tự động gửi Email thông báo kết quả cho Hội viên không?");
+    } else if (isApprove) {
+        alert("Hội viên này chưa có Email trong hệ thống, hệ thống sẽ chỉ cập nhật dữ liệu.");
+    }
+
+    const payload = {
+        action: "admin_duyet",
+        idYeuCau: idYeuCau,
+        pheDuyet: isApprove,
+        guiEmail: guiEmail,
+        emailHoiVien: email,
+        maHoiVienGoc: maHoiVienGoc,
+        dataSua: {
+            maHoiVienCu: maHoiVienGoc,
+            hoTenMoi: hoTenMoi,
+            maMoi: maMoi,
+            ngaySinhMoi: ngaySinhMoi,
+            ngayThamGiaMoi: ngayThamGiaMoi,
+            emailMoi: emailMoi // THÊM DÒNG NÀY
+        }
+    };
+
+        // Hiện overlay tải
+        document.getElementById("loadingMsg").innerText = "Đang xử lý và gửi Email...";
+        document.getElementById("loadingMsg").style.display = "block";
+        document.getElementById("requestsTable").style.display = "none";
+
+        try {
+            const response = await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify(payload)
+            });
+            const result = await response.json();
+
+            if (result.status === "success") {
+                alert(`Đã ${actionText} thành công!`);
+                taiDanhSachYeuCau(); // Tải lại bảng
+            } else {
+                alert("Lỗi: " + result.msg);
+                taiDanhSachYeuCau(); // Tải lại bảng để thoát trạng thái loading
+            }
+        } catch (error) {
+            alert("Lỗi kết nối khi xử lý yêu cầu!");
+            taiDanhSachYeuCau();
+        }
+    }
+</script>
+</body>
+</html>
